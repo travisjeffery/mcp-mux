@@ -132,6 +132,18 @@ impl MockState {
     }
 }
 
+/// Decrement `counter` if it is positive; true when a unit was taken.
+fn take_one(counter: &AtomicUsize) -> bool {
+    let mut cur = counter.load(Ordering::SeqCst);
+    while cur > 0 {
+        match counter.compare_exchange(cur, cur - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(actual) => cur = actual,
+        }
+    }
+    false
+}
+
 fn rand_suffix() -> String {
     let mut b = [0u8; 8];
     getrandom::fill(&mut b).unwrap();
@@ -320,11 +332,7 @@ async fn token(st: &MockState, req: Request<hyper::body::Incoming>) -> Response<
     let form: HashMap<String, String> = url::form_urlencoded::parse(&read_body(req).await)
         .into_owned()
         .collect();
-    if st
-        .fail_token_5xx
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-        .is_ok()
-    {
+    if take_one(&st.fail_token_5xx) {
         st.token_5xx_served.fetch_add(1, Ordering::SeqCst);
         return json_resp(
             StatusCode::SERVICE_UNAVAILABLE,
