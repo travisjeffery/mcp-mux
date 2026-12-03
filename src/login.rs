@@ -195,6 +195,8 @@ async fn wait_for_callback(
     let accept = tokio::spawn(async move {
         loop {
             let Ok((stream, _)) = cb.listener.accept().await else {
+                // Back off on persistent accept errors (e.g. EMFILE) instead of spinning.
+                tokio::time::sleep(Duration::from_millis(50)).await;
                 continue;
             };
             let tx = tx.clone();

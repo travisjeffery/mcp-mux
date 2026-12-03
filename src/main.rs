@@ -26,6 +26,10 @@ use mcp_mux::runtime::{
 };
 use mcp_mux::store::CredentialStore;
 
+/// How long a stopping daemon waits for an in-flight token refresh (30s request timeout) to
+/// finish and persist before exiting.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(35);
+
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("mcp-mux: {msg}");
     ExitCode::from(1)
@@ -183,8 +187,7 @@ async fn run_start(args: StartArgs) -> Result<ExitCode, String> {
     let wait = tokio::spawn(server.wait());
     wait_for_termination_signal().await;
     let _ = trigger.send(true);
-    // Allow an in-flight token refresh (30s request timeout) to finish and persist.
-    let _ = tokio::time::timeout(Duration::from_secs(35), wait).await;
+    let _ = tokio::time::timeout(SHUTDOWN_GRACE, wait).await;
     remove_state_if_owned(&state_path, pid);
     Ok(ExitCode::SUCCESS)
 }
@@ -387,7 +390,7 @@ async fn run_stop(args: StopArgs) -> Result<ExitCode, String> {
         ));
     }
     send_sigterm(state.pid).map_err(|e| format!("failed to stop pid {}: {e}", state.pid))?;
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + SHUTDOWN_GRACE + Duration::from_secs(5);
     while is_pid_alive(state.pid) {
         if Instant::now() >= deadline {
             return Err(format!("timed out waiting for pid {} to exit", state.pid));
