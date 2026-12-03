@@ -1,0 +1,31 @@
+[package]
+name = "mcp-mux"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+description = "A lightweight localhost OAuth proxy that lets many MCP clients share one grant per remote Streamable HTTP MCP server"
+repository = "https://github.com/travisjeffery/mcp-mux"
+readme = "README.md"
+keywords = ["mcp", "oauth", "proxy", "model-context-protocol", "localhost"]
+categories = ["development-tools", "network-programming", "command-line-utilities"]
+
+[dependencies]
+base64 = "0.22"
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+futures-util = "0.3"
+getrandom = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "http2"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "0.8"
+url = "2"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
